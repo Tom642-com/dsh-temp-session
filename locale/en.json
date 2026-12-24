@@ -1,0 +1,6 @@
+{
+  "meta": {
+    "title": "Temporary sessions",
+    "description": "Adds a Temp action beside New Session. It opens the single Temporary workspace and gives each new temporary conversation its own working folder; forks inherit the source conversation's folder."
+  }
+}
