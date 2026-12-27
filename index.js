@@ -135,7 +135,7 @@ export function apply(ctx, config = {}) {
       if (workspace === undefined) {
         workspace = await ctx.workspaceRegistry.create(canonical, WORKSPACE_TITLE)
       }
-      canonicalRoot = workspace.path
+      canonicalRoot = ctx.workspaceRegistry.environments.mainDirectory(workspace.defaultEnvironmentId)
       return workspace
     })()
     ensureInFlight = operation

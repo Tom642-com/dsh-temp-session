@@ -1,5 +1,7 @@
 # Temporary sessions
 
+Requires DeepSeek Harness 0.4.0-rc.1 or another 0.4.x release.
+
 Adds a **Temp** action beside **New Session** in the sidebar. The action does not open a directory picker.
 
 The first click creates one fixed workspace named **临时会话** at `<Documents>/deepseek-harness/temp`. Every new temporary conversation in that workspace receives its own timestamped subdirectory as its working directory. The sidebar therefore shows one Temporary workspace with ordinary conversation rows, while file tools, the file panel, terminals, and the write boundary for each conversation use that conversation's own folder.

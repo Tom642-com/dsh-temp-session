@@ -42,6 +42,7 @@ async function harness(baseDirectory) {
   const routes = new Map()
   const listeners = new Map()
   const workspaces = new Map()
+  const environments = new Map()
   let sequence = 0
   const ctx = {
     logger: { warn() {} },
@@ -59,15 +60,30 @@ async function harness(baseDirectory) {
       },
     },
     workspaceRegistry: {
+      environments: {
+        mainDirectory(environmentId) {
+          const path = environments.get(environmentId)
+          if (path === undefined) throw new Error(`unknown environment: ${String(environmentId)}`)
+          return path
+        },
+      },
       async resolveByPath(path) {
-        return [...workspaces.values()].find(workspace => workspace.path === path)
+        return [...workspaces.values()].find(workspace =>
+          environments.get(workspace.defaultEnvironmentId) === path)
       },
       async create(path, title) {
-        const existing = [...workspaces.values()].find(workspace => workspace.path === path)
+        const existing = [...workspaces.values()].find(workspace =>
+          environments.get(workspace.defaultEnvironmentId) === path)
         if (existing !== undefined) return existing
         sequence += 1
-        const workspace = { id: `workspace-${sequence}`, path, title: title ?? path }
+        const environmentId = `environment-${sequence}`
+        const workspace = {
+          id: `workspace-${sequence}`,
+          defaultEnvironmentId: environmentId,
+          title: title ?? path,
+        }
         workspaces.set(workspace.id, workspace)
+        environments.set(environmentId, path)
         return workspace
       },
     },
@@ -82,6 +98,7 @@ async function harness(baseDirectory) {
     route: routes.get(ROUTE),
     listeners,
     workspaces,
+    environmentPath: workspace => environments.get(workspace.defaultEnvironmentId),
   }
 }
 
@@ -158,7 +175,7 @@ test('a new session in the temporary workspace gets its own working folder', asy
   t.after(() => rm(root, { recursive: true, force: true }))
   const h = await harness(join(root, 'temp'))
   const workspace = await ensure(h.route)
-  const workspaceRoot = [...h.workspaces.values()][0].path
+  const workspaceRoot = h.environmentPath([...h.workspaces.values()][0])
   const agent = agentFor(workspaceRoot)
 
   await created(h.listeners, agent)
@@ -179,7 +196,7 @@ test('concurrent new sessions receive distinct folders', async (t) => {
   t.after(() => rm(root, { recursive: true, force: true }))
   const h = await harness(join(root, 'temp'))
   await ensure(h.route)
-  const workspaceRoot = [...h.workspaces.values()][0].path
+  const workspaceRoot = h.environmentPath([...h.workspaces.values()][0])
   const first = agentFor(workspaceRoot)
   const second = agentFor(workspaceRoot)
 
@@ -198,7 +215,7 @@ test('resuming an assigned session recreates its removed folder without moving i
   t.after(() => rm(root, { recursive: true, force: true }))
   const h = await harness(join(root, 'temp'))
   await ensure(h.route)
-  const workspaceRoot = [...h.workspaces.values()][0].path
+  const workspaceRoot = h.environmentPath([...h.workspaces.values()][0])
   const agent = agentFor(workspaceRoot)
   await created(h.listeners, agent)
   const folder = agent.session._workingDirectory
@@ -217,7 +234,7 @@ test('a resumed session that was never assigned is not moved', async (t) => {
   t.after(() => rm(root, { recursive: true, force: true }))
   const h = await harness(join(root, 'temp'))
   await ensure(h.route)
-  const workspaceRoot = [...h.workspaces.values()][0].path
+  const workspaceRoot = h.environmentPath([...h.workspaces.values()][0])
   const agent = agentFor(workspaceRoot)
 
   await created(h.listeners, agent, 'resume')
@@ -231,7 +248,7 @@ test('a fork that inherits a temporary folder keeps that folder instead of recei
   t.after(() => rm(root, { recursive: true, force: true }))
   const h = await harness(join(root, 'temp'))
   await ensure(h.route)
-  const workspaceRoot = [...h.workspaces.values()][0].path
+  const workspaceRoot = h.environmentPath([...h.workspaces.values()][0])
   const source = agentFor(workspaceRoot)
   await created(h.listeners, source)
   const folder = source.session._workingDirectory

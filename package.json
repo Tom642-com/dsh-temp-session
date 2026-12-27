@@ -1,6 +1,6 @@
 {
   "name": "@local/dsh-temp-session",
-  "version": "0.1.2",
+  "version": "0.2.0",
   "private": true,
   "description": "Adds a Temporary action beside New Session. Each temporary conversation gets its own working folder while staying grouped under one Temporary workspace.",
   "type": "module",
@@ -26,7 +26,7 @@
     "README.md"
   ],
   "engines": {
-    "dsh": "^0.3.0-rc.5"
+    "dsh": "^0.4.0-rc.1"
   },
   "dsh": {
     "bundle": {
