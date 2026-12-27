@@ -195,32 +195,11 @@ window.__ModuleLoader__.load({
       }
     }
 
-    function currentWorkspaceId(sessions, workspaces) {
-      const sessionsState = sessions?.list?.getSnapshot?.()
-      const workspacesState = workspaces.list.getSnapshot()
-      if (sessionsState === undefined || workspacesState.phase !== 'ready') return undefined
-      const current = Object.values(sessionsState.byId)
-        .find(row => (row.retainedBy?.mainView ?? 0) > 0)
-      if (current === undefined) return undefined
-      return workspacesState.items
-        .find(workspace => workspace.sessionIds.includes(current.id))?.workspaceId
-    }
-
-    function syncSidebar(sessions, workspaces, ctx, previousWorkspaceId, workspaceId) {
+    function expandSidebarWorkspace(workspaces, ctx, workspaceId) {
       const actions = workspaceActions(ctx)
       if (actions === undefined) return
       const state = workspaces.list.getSnapshot()
-      const previous = state.items.find(item => item.workspaceId === previousWorkspaceId)
       const target = state.items.find(item => item.workspaceId === workspaceId)
-      const previousContainsTarget = previous !== undefined && target !== undefined
-        && pathContains(previous.path, target.path)
-
-      if (previousWorkspaceId !== undefined
-        && previousWorkspaceId !== workspaceId
-        && !previousContainsTarget) {
-        actions.setGroupExpanded(previousWorkspaceId, false)
-      }
-
       if (target !== undefined) {
         const ancestors = state.items
           .filter(item => item.workspaceId !== target.workspaceId && pathContains(item.path, target.path))
@@ -232,7 +211,6 @@ window.__ModuleLoader__.load({
 
     function createAction(ctx) {
       const workspaces = ctx.get('workspaces')
-      const sessions = ctx.get('sessions')
       const uiWorkspace = ctx.get('uiWorkspace')
 
       return function TemporarySessionAction({ children, wide, t }) {
@@ -251,11 +229,10 @@ window.__ModuleLoader__.load({
           running.current = true
           setPhase('busy')
           try {
-            const previousWorkspaceId = currentWorkspaceId(sessions, workspaces)
             const workspaceId = await ensureWorkspace()
             await waitForWorkspace(workspaces, workspaceId)
             await uiWorkspace.openWorkspace(workspaceId)
-            syncSidebar(sessions, workspaces, ctx, previousWorkspaceId, workspaceId)
+            expandSidebarWorkspace(workspaces, ctx, workspaceId)
             if (mounted.current) setPhase('idle')
           } catch (error) {
             console.error('temp-session: could not open a temporary session:', error)
@@ -306,7 +283,7 @@ window.__ModuleLoader__.load({
     }
 
     return {
-      inject: ['slots', 'locale', 'uiWorkspace', 'workspaces', 'sessions'],
+      inject: ['slots', 'locale', 'uiWorkspace', 'workspaces'],
       apply(ctx) {
         ctx.effect(() => ctx.locale.register(NS, COPY), 'temp-session: dictionaries')
         const action = createAction(ctx)

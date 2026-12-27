@@ -85,7 +85,6 @@ test('the Client half registers one sidebar New Session layer with both baseline
     get(name) {
       if (name === 'workspaces') return {}
       if (name === 'uiWorkspace') return {}
-      if (name === 'sessions') return {}
       return undefined
     },
     locale: {
@@ -106,7 +105,7 @@ test('the Client half registers one sidebar New Session layer with both baseline
   }
   module.apply(ctx)
 
-  assert.deepEqual(Array.from(module.inject), ['slots', 'locale', 'uiWorkspace', 'workspaces', 'sessions'])
+  assert.deepEqual(Array.from(module.inject), ['slots', 'locale', 'uiWorkspace', 'workspaces'])
   assert.equal(dictionaries.length, 1)
   assert.equal(dictionaries[0].namespace, 'temp-session')
   assert.equal(dictionaries[0].value.zh.action, '临时')
@@ -155,19 +154,6 @@ test('the action renders the approved label and sends the authenticated ensure r
             },
             subscribe() {
               return () => {}
-            },
-          },
-        }
-      }
-      if (name === 'sessions') {
-        return {
-          list: {
-            getSnapshot() {
-              return {
-                byId: {
-                  'session-work2': { id: 'session-work2', retainedBy: { mainView: 1 } },
-                },
-              }
             },
           },
         }
@@ -237,8 +223,5 @@ test('the action renders the approved label and sends the authenticated ensure r
   assert.equal(calls[0].init.headers[REQUEST_HEADER], '1')
   assert.equal(calls[0].init.body, '{}')
   assert.equal(opened, workspaceId)
-  assert.deepEqual(expansion, [
-    [previousWorkspaceId, false],
-    [workspaceId, true],
-  ])
+  assert.deepEqual(expansion, [[workspaceId, true]])
 })

@@ -6,7 +6,7 @@ The first click creates one fixed workspace named **临时会话** at `<Document
 
 The action opens this workspace with the existing workspace navigation flow. An existing blank temporary conversation is reused instead of creating another blank conversation. The ordinary **New Session** action inside the Temporary workspace also gives each new conversation its own working folder.
 
-Opening a temporary conversation from another Workspace also syncs the sidebar: the previously current Workspace group is collapsed, the Temporary group and its ancestors are expanded, and the opened temporary conversation remains selected.
+Opening a temporary conversation from another Workspace also expands the Temporary group and its ancestors in the sidebar, and the opened temporary conversation remains selected. Groups that were already open before the action are left as they are.
 
 A Fork or side conversation of a temporary conversation intentionally branches that conversation and inherits its source's working folder, matching how a normal DSH Fork inherits its source project. Forks do not receive an empty replacement folder.
 
