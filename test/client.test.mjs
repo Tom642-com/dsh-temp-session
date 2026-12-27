@@ -85,6 +85,7 @@ test('the Client half registers one sidebar New Session layer with both baseline
     get(name) {
       if (name === 'workspaces') return {}
       if (name === 'uiWorkspace') return {}
+      if (name === 'sessions') return {}
       return undefined
     },
     locale: {
@@ -105,7 +106,7 @@ test('the Client half registers one sidebar New Session layer with both baseline
   }
   module.apply(ctx)
 
-  assert.deepEqual(Array.from(module.inject), ['slots', 'locale', 'uiWorkspace', 'workspaces'])
+  assert.deepEqual(Array.from(module.inject), ['slots', 'locale', 'uiWorkspace', 'workspaces', 'sessions'])
   assert.equal(dictionaries.length, 1)
   assert.equal(dictionaries[0].namespace, 'temp-session')
   assert.equal(dictionaries[0].value.zh.action, '临时')
@@ -120,7 +121,9 @@ test('the action renders the approved label and sends the authenticated ensure r
   const { module, sandbox } = await loadClient()
   const calls = []
   let opened
+  const previousWorkspaceId = 'workspace-work2'
   const workspaceId = 'workspace-temporary'
+  const expansion = []
   const toasts = []
   sandbox.fetch = async (url, init) => {
     toasts.push(url)
@@ -144,11 +147,27 @@ test('the action renders the approved label and sends the authenticated ensure r
             getSnapshot() {
               return {
                 phase: 'ready',
-                items: [{ workspaceId }],
+                items: [
+                  { workspaceId: previousWorkspaceId, path: 'E:/work2', sessionIds: ['session-work2'] },
+                  { workspaceId, path: 'C:/Users/ASUS/Documents/deepseek-harness/temp', sessionIds: [] },
+                ],
               }
             },
             subscribe() {
               return () => {}
+            },
+          },
+        }
+      }
+      if (name === 'sessions') {
+        return {
+          list: {
+            getSnapshot() {
+              return {
+                byId: {
+                  'session-work2': { id: 'session-work2', retainedBy: { mainView: 1 } },
+                },
+              }
             },
           },
         }
@@ -174,6 +193,21 @@ test('the action renders the approved label and sends the authenticated ensure r
       register(options, component) {
         ctx.registered = { options, component }
         return () => {}
+      },
+      entriesOfSlot() {
+        return [{
+          store: {
+            create() {
+              return {
+                actions: {
+                  setGroupExpanded(id, expanded) {
+                    expansion.push([id, expanded])
+                  },
+                },
+              }
+            },
+          },
+        }]
       },
     },
   }
@@ -203,4 +237,8 @@ test('the action renders the approved label and sends the authenticated ensure r
   assert.equal(calls[0].init.headers[REQUEST_HEADER], '1')
   assert.equal(calls[0].init.body, '{}')
   assert.equal(opened, workspaceId)
+  assert.deepEqual(expansion, [
+    [previousWorkspaceId, false],
+    [workspaceId, true],
+  ])
 })

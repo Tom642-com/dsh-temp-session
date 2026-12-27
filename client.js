@@ -166,8 +166,73 @@ window.__ModuleLoader__.load({
       })
     }
 
+    function normalizePath(value) {
+      return value.replace(/\\/g, '/').replace(/\/+$/, '')
+    }
+
+    function pathContains(parent, candidate) {
+      const normalizedParent = normalizePath(parent)
+      const normalizedCandidate = normalizePath(candidate)
+      if (normalizedParent === '' || normalizedParent === normalizedCandidate) return false
+      const windowsPath = /^[A-Za-z]:\//.test(normalizedParent)
+      const comparableParent = windowsPath ? normalizedParent.toLowerCase() : normalizedParent
+      const comparableCandidate = windowsPath ? normalizedCandidate.toLowerCase() : normalizedCandidate
+      return comparableCandidate.startsWith(`${comparableParent}/`)
+    }
+
+    function workspaceActions(ctx) {
+      try {
+        const entry = ctx.slots.entriesOfSlot('sidebar.workspaces')[0]
+        const handle = entry?.store
+        if (handle === undefined || typeof handle.create !== 'function') return undefined
+        const actions = handle.create()?.actions
+        return actions !== undefined && typeof actions.setGroupExpanded === 'function'
+          ? actions
+          : undefined
+      } catch (error) {
+        console.warn('temp-session: workspace sidebar state is unavailable:', error)
+        return undefined
+      }
+    }
+
+    function currentWorkspaceId(sessions, workspaces) {
+      const sessionsState = sessions?.list?.getSnapshot?.()
+      const workspacesState = workspaces.list.getSnapshot()
+      if (sessionsState === undefined || workspacesState.phase !== 'ready') return undefined
+      const current = Object.values(sessionsState.byId)
+        .find(row => (row.retainedBy?.mainView ?? 0) > 0)
+      if (current === undefined) return undefined
+      return workspacesState.items
+        .find(workspace => workspace.sessionIds.includes(current.id))?.workspaceId
+    }
+
+    function syncSidebar(sessions, workspaces, ctx, previousWorkspaceId, workspaceId) {
+      const actions = workspaceActions(ctx)
+      if (actions === undefined) return
+      const state = workspaces.list.getSnapshot()
+      const previous = state.items.find(item => item.workspaceId === previousWorkspaceId)
+      const target = state.items.find(item => item.workspaceId === workspaceId)
+      const previousContainsTarget = previous !== undefined && target !== undefined
+        && pathContains(previous.path, target.path)
+
+      if (previousWorkspaceId !== undefined
+        && previousWorkspaceId !== workspaceId
+        && !previousContainsTarget) {
+        actions.setGroupExpanded(previousWorkspaceId, false)
+      }
+
+      if (target !== undefined) {
+        const ancestors = state.items
+          .filter(item => item.workspaceId !== target.workspaceId && pathContains(item.path, target.path))
+          .sort((left, right) => normalizePath(left.path).length - normalizePath(right.path).length)
+        for (const ancestor of ancestors) actions.setGroupExpanded(ancestor.workspaceId, true)
+      }
+      actions.setGroupExpanded(workspaceId, true)
+    }
+
     function createAction(ctx) {
       const workspaces = ctx.get('workspaces')
+      const sessions = ctx.get('sessions')
       const uiWorkspace = ctx.get('uiWorkspace')
 
       return function TemporarySessionAction({ children, wide, t }) {
@@ -186,9 +251,11 @@ window.__ModuleLoader__.load({
           running.current = true
           setPhase('busy')
           try {
+            const previousWorkspaceId = currentWorkspaceId(sessions, workspaces)
             const workspaceId = await ensureWorkspace()
             await waitForWorkspace(workspaces, workspaceId)
             await uiWorkspace.openWorkspace(workspaceId)
+            syncSidebar(sessions, workspaces, ctx, previousWorkspaceId, workspaceId)
             if (mounted.current) setPhase('idle')
           } catch (error) {
             console.error('temp-session: could not open a temporary session:', error)
@@ -239,7 +306,7 @@ window.__ModuleLoader__.load({
     }
 
     return {
-      inject: ['slots', 'locale', 'uiWorkspace', 'workspaces'],
+      inject: ['slots', 'locale', 'uiWorkspace', 'workspaces', 'sessions'],
       apply(ctx) {
         ctx.effect(() => ctx.locale.register(NS, COPY), 'temp-session: dictionaries')
         const action = createAction(ctx)
